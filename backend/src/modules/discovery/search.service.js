@@ -1,10 +1,11 @@
-const { Op, literal, where: sqlWhere, cast, col } = require("sequelize");
+const { Op, literal, where: sqlWhere, cast, col, fn } = require("sequelize");
 const { Venue, City, Category } = require("../../database/models");
 const { slugify, unslugify } = require("../../utils/slugify");
 const { getVertical, getCardTags } = require("../../config/marketplaceVerticals");
 const { getBusinessTypeKey } = require("../../config/businessTypes");
 const taxonomy = require("../../config/otherBusinessTaxonomy");
 const geoService = require("./geo.service");
+const { cityKey, normalizeCityName } = require("../../utils/normalizeCity");
 
 const PAGE_SIZE = 20;
 const NIL_UUID = "00000000-0000-0000-0000-000000000000";
@@ -191,7 +192,7 @@ function vendorSummary(venue, cityRow, matchedCategory) {
     hall_name: venue.hall_name,
     subdomain: venue.subdomain,
     slug: venue.subdomain,
-    city: venue.city,
+    city: normalizeCityName(venue.city) || venue.city,
     city_slug: slugify(venue.city || ""),
     category_slug: venue.business_category,
     primary_locality: venue.primary_locality,
@@ -324,18 +325,18 @@ async function search(query) {
 
   const { rows, count } = await Venue.findAndCountAll({ where, order, limit: Number(limit), offset });
 
-  const cityNames = [...new Set(rows.map((v) => v.city).filter(Boolean))];
+  const cityKeys = [...new Set(rows.map((v) => cityKey(v.city)).filter(Boolean))];
   let cityMap = {};
-  if (cityNames.length > 0) {
+  if (cityKeys.length > 0) {
     const cities = await City.findAll({
-      where: { name: { [Op.in]: cityNames } },
+      where: { [Op.and]: [sqlWhere(fn("LOWER", col("name")), { [Op.in]: cityKeys })] },
       attributes: ["name", "latitude", "longitude"],
     });
-    cities.forEach((c) => { cityMap[c.name] = c; });
+    cities.forEach((c) => { cityMap[cityKey(c.name)] = c; });
   }
 
   return {
-    results: rows.map((v) => vendorSummary(v, cityMap[v.city] || null, category || null)),
+    results: rows.map((v) => vendorSummary(v, cityMap[cityKey(v.city)] || null, category || null)),
     total: count,
     page: Number(page),
     totalPages: Math.ceil(count / Number(limit)),

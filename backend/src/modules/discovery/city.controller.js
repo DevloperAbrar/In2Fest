@@ -1,6 +1,7 @@
-const { Op, fn, col } = require("sequelize");
+const { Op, fn, col, where: sqlWhere } = require("sequelize");
 const { Venue, City, Category } = require("../../database/models");
-const { unslugify } = require("../../utils/slugify");
+const { slugify, unslugify } = require("../../utils/slugify");
+const { cityKey, normalizeCityName } = require("../../utils/normalizeCity");
 const { vendorSummary, venueIdsForType, getBusinessTypeFacets, isGeneral, PAGE_SIZE } = require("./search.service");
 const taxonomy = require("../../config/otherBusinessTaxonomy");
 const { AppError } = require("../../middleware/error.middleware");
@@ -223,23 +224,35 @@ async function getCitiesWithVendors(req, res, next) {
       raw: true
     });
 
-    const cityNames = rows.map((r) => r.city).filter(Boolean);
-
-    // Enrich with slug/state from the cities table where available
-    const cityRecords = await City.findAll({
-      where: { name: { [Op.in]: cityNames }, active: true },
-      attributes: ["name", "slug", "state"],
-      raw: true
+    // Merge "bhopal" / "Bhopal" / " BHOPAL " into ONE entry (case-insensitive, space-insensitive)
+    const keys = new Set();
+    rows.forEach((r) => {
+      const key = cityKey(r.city);
+      if (key) keys.add(key);
     });
-    const cityMap = {};
-    cityRecords.forEach((c) => { cityMap[c.name.toLowerCase()] = c; });
+    const keyList = [...keys];
 
-    const data = cityNames
-      .map((name) => {
-        const record = cityMap[name.toLowerCase()];
+    // Enrich with slug/state from the cities table (matched case-insensitively)
+    const cityMap = {};
+    if (keyList.length > 0) {
+      const cityRecords = await City.findAll({
+        where: {
+          active: true,
+          [Op.and]: [sqlWhere(fn("LOWER", col("name")), { [Op.in]: keyList })]
+        },
+        attributes: ["name", "slug", "state"],
+        raw: true
+      });
+      cityRecords.forEach((c) => { cityMap[cityKey(c.name)] = c; });
+    }
+
+    const data = keyList
+      .map((key) => {
+        const record = cityMap[key];
+        const name = normalizeCityName(record ? record.name : key);
         return {
           name,
-          slug: record?.slug || name.toLowerCase().replace(/\s+/g, "-"),
+          slug: record?.slug || slugify(name),
           state: record?.state || ""
         };
       })
@@ -250,6 +263,5 @@ async function getCitiesWithVendors(req, res, next) {
     next(error);
   }
 }
-
 
 module.exports = { getStates, getState, getCityHome, getCityCategory, getCityCategoryLocality, getCitiesWithVendors };

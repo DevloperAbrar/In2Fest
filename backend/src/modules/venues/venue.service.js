@@ -12,6 +12,7 @@ const { sanitizeBusinessHours, sanitizeServices, sanitizeNavConfig } = require("
 const otherBiz = require("../../config/otherBusinessTaxonomy");
 const { getBusinessTypeKey: bizTypeKey } = require("../../config/businessTypes");
 const { activeAddonKeys } = require("../addons/addon.access");
+const { normalizeCityName } = require("../../utils/normalizeCity");
 
 function slugify(text) {
   return text
@@ -127,7 +128,7 @@ async function createVenue(payload) {
     subdomain,
     owner_name: payload.owner_name,
     phone: payload.phone,
-    city: payload.city,
+    city: payload.city ? normalizeCityName(payload.city) : payload.city,
     address: payload.address,
     google_maps_link: payload.google_maps_link,
     capacity: payload.capacity,
@@ -521,6 +522,11 @@ async function updateVenue(venueId, ownerId, updates) {
   allowedFields.forEach((field) => {
     if (updates[field] !== undefined) venue[field] = updates[field];
   });
+
+  // Always store the city in one consistent format ("Bhopal", never "bhopal" / "BHOPAL")
+  if (updates.city !== undefined && updates.city) {
+    venue.city = normalizeCityName(updates.city);
+  }
 
   if (updates.services !== undefined) {
     venue.services = sanitizeServices(updates.services);

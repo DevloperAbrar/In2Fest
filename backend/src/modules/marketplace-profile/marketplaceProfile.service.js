@@ -6,6 +6,7 @@ const { uploadToR2 } = require("../../middleware/upload.middleware");
 const { getActiveFeatures } = require("../../utils/planAccess");
 const { getRedisClient } = require("../../config/redis");
 const { slugify } = require("../../utils/slugify");
+const { normalizeCityName } = require("../../utils/normalizeCity");
 const { resolveTypeList } = require("../../config/otherBusinessTaxonomy");
 const { buildDefaultSections } = require("../../utils/pageSections");
 const {
@@ -311,7 +312,7 @@ async function updateServiceAreas(venueId, ownerId, citiesInput) {
 
   const resolvedCities = [];
   for (const entry of citiesInput) {
-    const name = (entry.name || "").trim();
+    const name = normalizeCityName(entry.name);
     const state = (entry.state || "").trim();
     if (!name || !state) throw new AppError("Each selected city needs a name and state", 400);
 
