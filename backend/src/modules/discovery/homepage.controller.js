@@ -2,6 +2,7 @@ const { Op, fn, col } = require("sequelize");
 const { Venue, Booking } = require("../../database/models");
 const { vendorSummary } = require("./search.service");
 const { getLiveSlugs } = require("../../config/launchGroups");
+const { cityKey, normalizeCityName } = require("../../utils/normalizeCity");
 
 async function getHomepage(req, res, next) {
   try {
@@ -27,21 +28,31 @@ async function getHomepage(req, res, next) {
     // Total businesses: every listed vendor, same as the search page.
     const totalVendors = await Venue.count({ where: statsWhere });
 
-    // Real number of distinct cities (not capped at 10).
-    const citiesCovered = await Venue.count({
-      where: { ...statsWhere, city: { [Op.ne]: null } },
-      distinct: true,
-      col: "city"
-    });
-
-    // Top cities list is still limited to 10 for display.
+    // Vendor count per raw city value (small result: one row per distinct spelling).
     const cityRows = await Venue.findAll({
-      where: statsWhere,
+      where: { ...statsWhere, city: { [Op.ne]: null } },
       attributes: ["city", [fn("COUNT", col("id")), "vendor_count"]],
       group: ["city"],
-      order: [[fn("COUNT", col("id")), "DESC"]],
-      limit: 10
+      raw: true
     });
+
+    // Merge "bhopal" / "Bhopal" / " BHOPAL " into ONE city (case + extra-space insensitive),
+    // so the cities-covered number and the top-cities list count each real city once.
+    const merged = new Map();
+    cityRows.forEach((r) => {
+      const key = cityKey(r.city);
+      if (!key) return;
+      merged.set(key, (merged.get(key) || 0) + Number(r.vendor_count));
+    });
+
+    // Real number of distinct cities (not capped at 10).
+    const citiesCovered = merged.size;
+
+    // Top cities list is still limited to 10 for display.
+    const topCities = [...merged.entries()]
+      .map(([key, vendor_count]) => ({ city: normalizeCityName(key), vendor_count }))
+      .sort((a, b) => b.vendor_count - a.vendor_count || a.city.localeCompare(b.city))
+      .slice(0, 10);
 
     let eventsCompleted = 0;
     try {
@@ -59,10 +70,7 @@ async function getHomepage(req, res, next) {
           cities_covered: citiesCovered,
           events_completed: eventsCompleted
         },
-        top_cities: cityRows.map((r) => ({
-          city: r.city,
-          vendor_count: Number(r.get("vendor_count"))
-        }))
+        top_cities: topCities
       }
     });
   } catch (error) {
