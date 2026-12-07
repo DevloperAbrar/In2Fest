@@ -6,6 +6,7 @@ const router = express.Router();
 
 // QR attendance has its own limiter, so it must be mounted BEFORE the general one below.
 router.use("/checkin", require("./gym.attendance.public"));
+router.use("/staff-checkin", require("../staff/staff.qr.public"));
 
 router.use(rateLimit({
   windowMs: 15 * 60 * 1000, max: 60, standardHeaders: true, legacyHeaders: false,
