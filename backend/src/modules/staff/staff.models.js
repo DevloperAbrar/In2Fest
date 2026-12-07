@@ -41,7 +41,10 @@ const GymStaffAttendance = sequelize.define("GymStaffAttendance", {
   date: { type: DATEONLY, allowNull: false },
   status: { type: STRING(12), allowNull: false },
   note: STRING(120),
-  marked_by: STRING(80)
+  marked_by: STRING(80),
+  // QR attendance: exact scan time and where the mark came from (qr | manual)
+  check_in_at: { type: DATE },
+  source: { type: STRING(10), allowNull: false, defaultValue: "manual" }
 }, {
   tableName: "gym_staff_attendance",
   indexes: [
@@ -89,11 +92,32 @@ const GymStaffPayment = sequelize.define("GymStaffPayment", {
   ]
 });
 
+// One row per business: the QR token and the automatic-attendance rules.
+const GymStaffQrSettings = sequelize.define("GymStaffQrSettings", {
+  venue_id: { type: UUID, primaryKey: true },
+  qr_token: { type: STRING(40), allowNull: false },
+  qr_enabled: { type: BOOLEAN, allowNull: false, defaultValue: true },
+  require_phone: { type: BOOLEAN, allowNull: false, defaultValue: true }, // ask last 4 digits of mobile
+  auto_absent: { type: BOOLEAN, allowNull: false, defaultValue: false }, // unscanned working days count as leave
+  auto_absent_from: DATEONLY, // first day that is judged automatically
+  holidays: { type: JSONB, allowNull: false, defaultValue: [] } // [{ date, name }] paid holidays for auto leave
+}, {
+  tableName: "gym_staff_qr_settings",
+  indexes: [{ unique: true, fields: ["qr_token"], name: "gym_staff_qr_token_uq" }]
+});
+
 async function ensure() {
   await GymStaff.sync();
   await GymStaffAttendance.sync();
+  // New columns for QR attendance. Safe to run on every start; old rows become source = 'manual'.
+  await sequelize.query(
+    `ALTER TABLE gym_staff_attendance
+       ADD COLUMN IF NOT EXISTS check_in_at TIMESTAMPTZ,
+       ADD COLUMN IF NOT EXISTS source VARCHAR(10) NOT NULL DEFAULT 'manual'`
+  );
   await GymStaffPayroll.sync();
   await GymStaffPayment.sync();
+  await GymStaffQrSettings.sync();
 }
 
-module.exports = { GymStaff, GymStaffAttendance, GymStaffPayroll, GymStaffPayment, ensure };
+module.exports = { GymStaff, GymStaffAttendance, GymStaffPayroll, GymStaffPayment, GymStaffQrSettings, ensure };

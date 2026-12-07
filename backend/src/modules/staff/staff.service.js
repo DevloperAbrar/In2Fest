@@ -3,7 +3,7 @@ const { sequelize } = require("../../database/models");
 const { AppError } = require("../../middleware/error.middleware");
 const U = require("../gym/gym.utils");
 const core = require("../gym/gym.core");
-const { GymStaff, GymStaffAttendance, GymStaffPayroll, GymStaffPayment } = require("./staff.models");
+const { GymStaff, GymStaffAttendance, GymStaffPayroll, GymStaffPayment, GymStaffQrSettings } = require("./staff.models");
 const K = require("./staff.calc");
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -168,7 +168,10 @@ async function getAttendance(venueId, date) {
     if (m) counts[m.status] += 1;
     else if (isOff) counts.week_off += 1;
     else counts.unmarked += 1;
-    return { id: s.id, staff_code: s.staff_code, name: s.name, designation: s.designation, shift_timing: s.shift_timing, is_week_off: isOff, status: m ? m.status : null, note: m ? m.note : null };
+    return {
+      id: s.id, staff_code: s.staff_code, name: s.name, designation: s.designation, shift_timing: s.shift_timing, is_week_off: isOff,
+      status: m ? m.status : null, note: m ? m.note : null, source: m ? m.source : null, check_in_at: m ? m.check_in_at : null
+    };
   });
   return { date: day, rows, counts };
 }
@@ -199,9 +202,11 @@ async function markAttendance({ venue, user }, b = {}) {
       if (p.status === null) {
         if (row) await row.destroy({ transaction: tx });
       } else if (row) {
-        await row.update({ status: p.status, note: p.note, marked_by: user.name }, { transaction: tx });
+        // If the owner changes a QR mark to another status, it becomes a manual mark.
+        const changed = row.status !== p.status;
+        await row.update({ status: p.status, note: p.note, marked_by: user.name, ...(changed ? { source: "manual", check_in_at: null } : {}) }, { transaction: tx });
       } else {
-        await GymStaffAttendance.create({ venue_id: venue.id, staff_id: p.staff_id, date: day, status: p.status, note: p.note, marked_by: user.name }, { transaction: tx });
+        await GymStaffAttendance.create({ venue_id: venue.id, staff_id: p.staff_id, date: day, status: p.status, note: p.note, marked_by: user.name, source: "manual" }, { transaction: tx });
       }
     }
   });
@@ -218,11 +223,21 @@ async function figures(venueId, staffIds, month, tx) {
   att.forEach((r) => { if (!records.has(r.staff_id)) records.set(r.staff_id, []); records.get(r.staff_id).push(r); });
   const paid = new Map();
   pays.forEach((p) => paid.set(p.staff_id, U.money((paid.get(p.staff_id) || 0) + Number(p.amount))));
-  return { records, adj: new Map(adjs.map((a) => [a.staff_id, a])), paid };
+
+  // Automatic leave rules (off unless the owner turned them on in the staff QR settings).
+  let cfg = { autoAbsentFrom: null, closedDates: [] };
+  try {
+    const q = await GymStaffQrSettings.findOne({ where: { venue_id: venueId }, ...opt });
+    if (q && q.auto_absent && q.auto_absent_from) {
+      cfg = { autoAbsentFrom: String(q.auto_absent_from), closedDates: (Array.isArray(q.holidays) ? q.holidays : []).map((x) => x && x.date).filter(Boolean) };
+    }
+  } catch (e) { /* settings table not ready: behave exactly like before */ }
+
+  return { records, adj: new Map(adjs.map((a) => [a.staff_id, a])), paid, cfg };
 }
 
 function line(s, month, f, today) {
-  const calc = K.computeMonth(s, month, f.records.get(s.id) || [], f.adj.get(s.id), today);
+  const calc = K.computeMonth(s, month, f.records.get(s.id) || [], f.adj.get(s.id), today, f.cfg);
   const paid = f.paid.get(s.id) || 0;
   return { staff: brief(s), calc, paid, balance: U.money(calc.net_amount - paid), status: K.payStatus(calc.net_amount, paid) };
 }
@@ -256,7 +271,7 @@ async function staffMonth(venueId, id, rawMonth) {
   const month = assertMonth(rawMonth || K.currentMonth());
   const [f, records, payments] = await Promise.all([
     figures(venueId, [s.id], month),
-    GymStaffAttendance.findAll({ where: { staff_id: s.id, date: { [Op.between]: [K.monthStart(month), K.monthEnd(month)] } }, attributes: ["date", "status", "note"], order: [["date", "ASC"]] }),
+    GymStaffAttendance.findAll({ where: { staff_id: s.id, date: { [Op.between]: [K.monthStart(month), K.monthEnd(month)] } }, attributes: ["date", "status", "note", "source", "check_in_at"], order: [["date", "ASC"]] }),
     GymStaffPayment.findAll({ where: { staff_id: s.id, month }, order: [["createdAt", "DESC"]], attributes: { exclude: ["snapshot"] } })
   ]);
   return { staff: s.toJSON(), ...line(s, month, f, U.todayIST()), attendance: records, payments };

@@ -57,6 +57,8 @@ export default function StaffDetail() {
   useEffect(() => { setSel(null); load(); }, [load]);
 
   const rec = useMemo(() => new Map((d?.attendance || []).map((a) => [String(a.date).slice(0, 10), a.status])), [d]);
+  const recInfo = useMemo(() => new Map((d?.attendance || []).map((a) => [String(a.date).slice(0, 10), a])), [d]);
+  const autoAbs = useMemo(() => new Set(d?.calc?.auto_absent_dates || []), [d]);
 
   const cells = useMemo(() => {
     const first = new Date(`${month}-01T00:00:00Z`).getUTCDay();
@@ -90,6 +92,7 @@ export default function StaffDetail() {
     if (st && CAL[st]) return CAL[st].cell;
     if (!inRange(ymd)) return "bg-navy-50/60 text-navy-300";
     if (ymd > today) return "border border-dashed border-navy-200 text-navy-300 bg-white";
+    if (autoAbs.has(ymd)) return "border border-dashed border-red-400 text-red-600 bg-red-50";
     if (off.includes(dow(ymd))) return CAL.week_off.cell;
     return "border border-emerald-300 text-emerald-700 bg-emerald-50";
   };
@@ -135,11 +138,16 @@ export default function StaffDetail() {
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[11px] text-navy-500">
           {LEGEND.map((key) => <span key={key} className="flex items-center gap-1"><i className={`w-2.5 h-2.5 rounded-full ${CAL[key].dot}`} />{CAL[key].label}</span>)}
           <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border border-emerald-400 bg-emerald-50" />Not marked (counts as present)</span>
+          {autoAbs.size > 0 && <span className="flex items-center gap-1"><i className="w-2.5 h-2.5 rounded-full border border-red-400 bg-red-50" />No scan (automatic leave)</span>}
         </div>
 
         {sel && (
           <div className="mt-3 pt-3 border-t border-navy-100">
             <p className="text-sm font-medium text-navy-800 mb-2">{fmtDate(sel)}{off.includes(dow(sel)) ? " · weekly off" : ""}</p>
+            {recInfo.get(sel)?.source === "qr" && recInfo.get(sel)?.check_in_at && (
+              <p className="text-xs text-emerald-700 mb-2">Marked by QR scan at {new Date(recInfo.get(sel).check_in_at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" })}</p>
+            )}
+            {autoAbs.has(sel) && !rec.get(sel) && <p className="text-xs text-red-600 mb-2">No scan this day, so it is counted as leave. Tap a status to change it.</p>}
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
               {STATUS.map((x) => (
                 <button key={x.key} type="button" disabled={busy} onClick={() => mark(x.key)}
@@ -173,6 +181,7 @@ export default function StaffDetail() {
             ? `${k.chargeable_units} day(s) over the free limit × ${money(k.deduction_per_day)} = ${money(k.attendance_deduction)} deducted`
             : "Within the free limit, nothing is deducted"}
           {k.counts.unmarked > 0 && ` · ${k.counts.unmarked} day(s) not marked yet`}
+          {k.auto_absent_days > 0 && ` · ${k.auto_absent_days} day(s) counted as leave (no QR scan)`}
         </p>
       </Card>
 

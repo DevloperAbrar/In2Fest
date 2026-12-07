@@ -1,6 +1,6 @@
 import React from "react";
 import { NavLink, Navigate } from "react-router-dom";
-import { CalendarCheck, Users, Wallet } from "lucide-react";
+import { CalendarCheck, QrCode, Users, Wallet } from "lucide-react";
 import DashboardLayout from "../../../components/layout/DashboardLayout.jsx";
 import { ownerSidebarItems } from "../ownerSidebarItems.js";
 import { useAuth } from "../../../context/AuthContext";
@@ -33,7 +33,8 @@ export const STATUS_BY = Object.fromEntries(STATUS.map((s) => [s.key, s]));
 const TABS = [
   { to: "/dashboard/staff", label: "Attendance", icon: CalendarCheck, end: true },
   { to: "/dashboard/staff/members", label: "Staff", icon: Users },
-  { to: "/dashboard/staff/payroll", label: "Salary", icon: Wallet }
+  { to: "/dashboard/staff/payroll", label: "Salary", icon: Wallet },
+  { to: "/dashboard/staff/qr", label: "QR", icon: QrCode }
 ];
 
 // Staff pages are owner-only (salaries are confidential).

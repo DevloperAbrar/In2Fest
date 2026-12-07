@@ -61,6 +61,7 @@ export default function StaffSalarySheet({ vid, staffId, month, onClose, onChang
           <p className="text-xs text-navy-400 mt-2">
             Present {k.counts.present} · Leave {k.counts.absent} · Half {k.counts.half_day} · Paid leave {k.counts.paid_leave} · Holiday {k.counts.holiday} · Week off {k.counts.week_off}
             {k.counts.unmarked > 0 && <span className="text-amber-700"> · {k.counts.unmarked} day(s) not marked (counted as present)</span>}
+            {k.auto_absent_days > 0 && <span className="text-red-700"> · {k.auto_absent_days} day(s) had no QR scan (counted as leave)</span>}
             {k.counts.upcoming > 0 && ` · ${k.counts.upcoming} day(s) still to come`}
           </p>
         </div>

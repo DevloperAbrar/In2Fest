@@ -11,6 +11,9 @@ import { showSuccess, showError } from "../../../components/common/Toast";
 import { errMsg, todayISO, fmtDate } from "../gym/gymShared.jsx";
 import { StaffPage, STATUS } from "./staffShared.jsx";
 
+const fmtTime = (d) =>
+  d ? new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase() : "";
+
 export default function StaffAttendance() {
   const { venue } = useVenue();
   const vid = venue?.id;
@@ -101,6 +104,7 @@ export default function StaffAttendance() {
                     <p className="text-xs text-navy-400 truncate">{[r.designation, r.shift_timing].filter(Boolean).join(" · ") || r.staff_code}</p>
                   </div>
                   {r.is_week_off && !cur(r) && <span className="text-[11px] px-2 py-1 rounded-full bg-navy-50 text-navy-500 whitespace-nowrap">Week off</span>}
+                  {r.source === "qr" && cur(r) === "present" && <span className="text-[11px] px-2 py-1 rounded-full bg-emerald-50 text-emerald-700 whitespace-nowrap">QR · {fmtTime(r.check_in_at)}</span>}
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-1">
                   {STATUS.map((s) => (

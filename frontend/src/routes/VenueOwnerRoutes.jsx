@@ -74,6 +74,7 @@ import StaffAttendance from "../features/venue-owner/staff/StaffAttendance.jsx";
 import StaffList from "../features/venue-owner/staff/StaffList.jsx";
 import StaffPayroll from "../features/venue-owner/staff/StaffPayroll.jsx";
 import StaffDetail from "../features/venue-owner/staff/StaffDetail.jsx";
+import StaffQr from "../features/venue-owner/staff/StaffQr.jsx";
 import FoodDashboard from "../features/venue-owner/food/FoodDashboard.jsx";
 import FoodOrders from "../features/venue-owner/food/FoodOrders.jsx";
 import FoodPOS from "../features/venue-owner/food/FoodPOS.jsx";
@@ -175,6 +176,7 @@ export default function VenueOwnerRoutes() {
         <Route path="staff/members" element={<RequireFeature feature="gym"><StaffList /></RequireFeature>} />
         <Route path="staff/members/:id" element={<RequireFeature feature="gym"><StaffDetail /></RequireFeature>} />
         <Route path="staff/payroll" element={<RequireFeature feature="gym"><StaffPayroll /></RequireFeature>} />
+        <Route path="staff/qr" element={<RequireFeature feature="gym"><StaffQr /></RequireFeature>} />
         <Route path="library" element={<RequireFeature feature="library"><ScopeGate module="library"><LibraryDashboard /></ScopeGate></RequireFeature>} />
         <Route path="library/students" element={<RequireFeature feature="library"><LibraryStudents /></RequireFeature>} />
         <Route path="library/students/:id" element={<RequireFeature feature="library"><StudentDetail /></RequireFeature>} />

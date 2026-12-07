@@ -7,6 +7,7 @@ const { requirePlanFeature } = require("../../middleware/planFeature.middleware"
 const { AppError } = require("../../middleware/error.middleware");
 const { GYM_CATEGORY_SLUGS } = require("../gym/gym.constants");
 const svc = require("./staff.service");
+const qr = require("./staff.qr.service");
 const { salaryReceiptPdf } = require("./staff.receipt");
 
 const router = express.Router({ mergeParams: true });
@@ -38,6 +39,23 @@ router.get("/payments/:id/receipt", async (req, res, next) => {
   try { await salaryReceiptPdf({ venue: req.staffVenue }, req.params.id, res); } catch (e) { next(e); }
 });
 router.post("/payments/:id/cancel", h((req) => svc.cancelPayment(req.staffVenue.id, req.params.id, req.body)));
+
+// ---------- staff QR attendance ----------
+router.get("/qr/settings", h((req) => qr.publicSettings(req.staffVenue.id)));
+router.put("/qr/settings", h((req) => qr.updateSettings(req.staffVenue.id, req.body)));
+router.post("/qr/regenerate", h((req) => qr.regenerateQr(req.staffVenue.id)));
+router.get("/qr/image", async (req, res, next) => {
+  try {
+    const png = await qr.qrPng(req.staffVenue.id);
+    res.set({
+      "Content-Type": "image/png", "Cache-Control": "no-store",
+      ...(req.query.download ? { "Content-Disposition": 'attachment; filename="staff-attendance-qr.png"' } : {})
+    }).send(png);
+  } catch (e) { next(e); }
+});
+router.get("/qr/poster.pdf", async (req, res, next) => {
+  try { await qr.posterPdf(req.staffVenue, res); } catch (e) { next(e); }
+});
 
 router.get("/:id/month", h((req) => svc.staffMonth(req.staffVenue.id, req.params.id, req.query.month)));
 router.put("/:id/adjustment", h((req) => svc.setAdjustment(req.staffVenue.id, req.params.id, req.body)));

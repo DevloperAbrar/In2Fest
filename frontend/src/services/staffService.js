@@ -15,5 +15,8 @@ export const staffService = {
   pay: (v, id, body) => api.post(`${b(v)}/${id}/payments`, body),
   payAll: (v, body) => api.post(`${b(v)}/payroll/pay-all`, body),
   cancelPayment: (v, id, body) => api.post(`${b(v)}/payments/${id}/cancel`, body),
-  receipt: (v, id) => api.get(`${b(v)}/payments/${id}/receipt`, { responseType: "blob" })
+  receipt: (v, id) => api.get(`${b(v)}/payments/${id}/receipt`, { responseType: "blob" }),
+  saveQrSettings: (v, body) => api.put(`${b(v)}/qr/settings`, body),
+  regenerateQr: (v) => api.post(`${b(v)}/qr/regenerate`, {}),
+  qrBlob: (v, path, params) => api.get(`${b(v)}/qr${path}`, { params, responseType: "blob" })
 };
