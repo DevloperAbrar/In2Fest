@@ -11,9 +11,10 @@ const sequelize = new Sequelize(env.db.name, env.db.user, env.db.password, {
     : {},
   pool: {
     max: 10,
-    min: 0,
+    min: 2,        // 2 connections hamesha warm rahenge
     acquire: 30000,
-    idle: 10000
+    idle: 60000,   // 10s se 60s
+    evict: 15000
   },
   define: {
     underscored: true,
