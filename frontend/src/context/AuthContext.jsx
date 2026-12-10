@@ -18,10 +18,12 @@ export function AuthProvider({ children }) {
   );
 
   // Checks the saved login with the server.
+  //  - fastOpen: open the app immediately from the saved profile and verify
+  //    with the server in the background (used on page load / bfcache restore).
   //  - Server says 401 (and the refresh cookie cannot renew it)  -> really signed out.
-  //  - Anything else (no internet, slow phone wake-up, server restarting, 429, 5xx)
-  //    -> the login is KEPT. The app opens with the saved profile and re-checks.
-  const fetchCurrentUser = async () => {
+  //  - Anything else (no internet, slow network, server restarting, 429, 5xx)
+  //    -> the login is KEPT. The app stays open with the saved profile and re-checks.
+  const fetchCurrentUser = async ({ fastOpen = false } = {}) => {
     const impersonationToken = sessionStorage.getItem("impersonationToken");
     const token = impersonationToken || localStorage.getItem("accessToken");
     if (!token) {
@@ -31,6 +33,14 @@ export function AuthProvider({ children }) {
 
     const cached = impersonationToken ? null : getCachedUser();
     let openedFromCache = false;
+
+    if (fastOpen && cached) {
+      // Do not make the user wait on a slow network: show the app now.
+      openedFromCache = true;
+      setUser(cached);
+      setIsImpersonating(false);
+      setLoading(false);
+    }
 
     for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
       try {
@@ -68,7 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   useEffect(() => {
-    fetchCurrentUser();
+    fetchCurrentUser({ fastOpen: true });
 
     // If the browser restores this page from its back/forward cache (bfcache) --
     // e.g. the user closed the tab without logging out and reopened it later --
@@ -78,7 +88,7 @@ export function AuthProvider({ children }) {
     const handlePageShow = (event) => {
       if (event.persisted) {
         setLoading(true);
-        fetchCurrentUser();
+        fetchCurrentUser({ fastOpen: true });
       }
     };
     window.addEventListener("pageshow", handlePageShow);
