@@ -5,35 +5,43 @@ import { useVenue } from "../../../context/VenueContext.jsx";
 import { useFetch } from "../../../hooks/useFetch";
 import Select from "../../../components/common/Select";
 import Badge from "../../../components/common/Badge";
+import Button from "../../../components/common/Button";
 import Loader from "../../../components/common/Loader";
 import EmptyState from "../../../components/common/EmptyState";
 import { formatDate } from "../../../lib/formatters";
 import { INQUIRY_STATUSES } from "../../../lib/constants";
 import InquiryDetailModal from "./InquiryDetailModal.jsx";
-import { Eye, Phone, CalendarDays, PartyPopper } from "lucide-react";
+import AddLeadModal from "./AddLeadModal.jsx";
+import { Eye, Phone, CalendarDays, PartyPopper, Plus } from "lucide-react";
 
 export default function InquiryList() {
   const { venue } = useVenue();
   const [statusFilter, setStatusFilter] = useState("");
   const [selectedInquiryId, setSelectedInquiryId] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
 
   const url = venue ? `/venues/${venue.id}/inquiries${statusFilter ? `?status=${statusFilter}` : ""}` : null;
   const { data: inquiries, loading, refetch } = useFetch(url, { skip: !venue, deps: [statusFilter] });
 
   return (
     <DashboardLayout sidebarItems={ownerSidebarItems} pageTitle="Inquiries">
-      <div className="mb-4 max-w-xs">
-        <Select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          options={[{ value: "", label: "All Statuses" }, ...INQUIRY_STATUSES.map((s) => ({ value: s, label: s.replace(/_/g, " ") }))]}
-        />
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div className="w-full max-w-xs">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            options={[{ value: "", label: "All Statuses" }, ...INQUIRY_STATUSES.map((s) => ({ value: s, label: s.replace(/_/g, " ") }))]}
+          />
+        </div>
+        <Button className="shrink-0" onClick={() => setAddOpen(true)}>
+          <Plus size={16} /> Add lead
+        </Button>
       </div>
 
       {loading ? (
         <Loader />
       ) : !inquiries || inquiries.length === 0 ? (
-        <EmptyState title="No inquiries yet" description="New inquiries from your public website will appear here." />
+        <EmptyState title="No inquiries yet" description="New inquiries from your public website will appear here. You can also add a lead yourself with the Add lead button." />
       ) : (
         <>
           {/* Mobile: tappable cards */}
@@ -64,6 +72,7 @@ export default function InquiryList() {
                     </span>
                   )}
                 </div>
+                {inq.message && <p className="text-xs text-navy-500 mt-2 truncate">{inq.message}</p>}
               </button>
             ))}
           </div>
@@ -91,6 +100,7 @@ export default function InquiryList() {
                         {inq.customer_name}
                       </button>
                       <p className="text-xs text-navy-400">{inq.phone}</p>
+                      {inq.message && <p className="text-xs text-navy-500 mt-0.5 truncate max-w-[260px]">{inq.message}</p>}
                     </td>
                     <td className="px-4 py-3 text-navy-600">{formatDate(inq.event_date)}</td>
                     <td className="px-4 py-3 text-navy-600">{inq.event_type}</td>
@@ -117,6 +127,8 @@ export default function InquiryList() {
         onClose={() => setSelectedInquiryId(null)}
         onUpdated={refetch}
       />
+
+      <AddLeadModal isOpen={addOpen} onClose={() => setAddOpen(false)} onCreated={refetch} />
     </DashboardLayout>
   );
 }

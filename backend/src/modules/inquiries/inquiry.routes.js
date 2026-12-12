@@ -23,6 +23,8 @@ router.use(
 );
 
 router.get("/", controller.getInquiries);
+// Lead added by the vendor from the dashboard (must stay above "/:inquiryId" routes)
+router.post("/manual", controller.createManualInquiry);
 router.get("/:inquiryId", controller.getInquiry);
 router.patch("/:inquiryId/status", controller.updateStatus);
 router.patch("/:inquiryId/notes", controller.updateNotes);

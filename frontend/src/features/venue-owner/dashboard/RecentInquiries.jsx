@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import Badge from "../../../components/common/Badge";
 import { formatDate } from "../../../lib/formatters";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Phone } from "lucide-react";
 import { DashEmpty, InitialsAvatar, SectionHeader, Surface } from "./dashboardUi.jsx";
 
 export default function RecentInquiries({ inquiries = [] }) {
@@ -26,8 +26,19 @@ export default function RecentInquiries({ inquiries = [] }) {
               <InitialsAvatar name={inq.customer_name} />
               <div className="min-w-0 flex-1">
                 <p className="text-[13.5px] font-medium text-navy-900 truncate">{inq.customer_name}</p>
+                {inq.phone && (
+                  <p className="flex items-center gap-1 text-xs text-navy-500 mt-0.5 truncate">
+                    <Phone size={11} className="shrink-0" /> {inq.phone}
+                  </p>
+                )}
+                {inq.message && <p className="text-xs text-navy-600 mt-0.5 truncate">{inq.message}</p>}
                 <p className="text-xs text-navy-400 mt-0.5 truncate">
-                  {[inq.event_date ? formatDate(inq.event_date) : null, inq.event_type, inq.source === "marketplace" ? "via Marketplace" : null]
+                  {[
+                    inq.event_date ? formatDate(inq.event_date) : null,
+                    inq.event_type,
+                    inq.source === "marketplace" ? "via Marketplace" : null,
+                    inq.source === "manual" ? "Added by you" : null
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
